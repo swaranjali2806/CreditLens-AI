@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 data/synthetic/
 .pytest_cache/
+data/synthetic_scanned/
+data/synthetic_scanned/
