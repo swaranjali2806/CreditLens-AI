@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import random
 import string
@@ -11,7 +12,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 ROOT = Path("data/synthetic")
-ISSUES = ["NONE", "NAME_MISMATCH", "ARITHMETIC_ERROR", "INCOME_MISMATCH", "STALE_DOCUMENT"]
+ISSUES = ["NONE", "NAME_MISMATCH", "ARITHMETIC_ERROR", "INCOME_MISMATCH", "STALE_DOCUMENT", "ADDRESS_MISMATCH"]
 BANKS = ["Northwind Bank", "Riverstone Bank", "Lakeview Bank", "Summit Trust Bank"]
 FOOTER = "Synthetic document generated for testing. Not real data."
 
@@ -271,6 +272,39 @@ def render_id(d, path):
     c.save()
 
 
+def make_address_proof(fake, p, issue):
+    address = p["address"]
+    if issue == "ADDRESS_MISMATCH":
+        address = fake.address().replace("\n", ", ")
+    return {
+        "doc_type": "ADDRESS_PROOF",
+        "name": p["full_name"],
+        "address": address,
+        "issued_on": date.today().isoformat(),
+    }
+
+
+def render_address(d, path):
+    c = canvas.Canvas(str(path), pagesize=A4)
+    _, h = A4
+    y = h - 60
+    c.setFont("Helvetica-Bold", 16)
+    c.drawString(50, y, "SAMPLE UTILITY BILL / ADDRESS PROOF")
+    y -= 36
+    c.setFont("Helvetica", 11)
+    c.drawString(50, y, "Customer Name: " + d["name"])
+    y -= 20
+    c.drawString(50, y, "Issue Date: " + dmy(d["issued_on"]))
+    y -= 20
+    c.drawString(50, y, "Service Address:")
+    for line in textwrap.wrap(d["address"], 70):
+        c.drawString(150, y, line)
+        y -= 16
+    c.setFont("Helvetica-Oblique", 8)
+    c.drawString(50, 40, FOOTER)
+    c.save()
+
+
 # ---------- main ----------
 def build_application(app_no, issue):
     rng = random.Random(app_no)
@@ -281,31 +315,48 @@ def build_application(app_no, issue):
     slip = make_slip(rng, p, issue)
     bank = make_bank(rng, fake, p, slip, issue)
     idp = make_id(p)
+    addr = make_address_proof(fake, p, issue)
 
     out = ROOT / f"app_{app_no:03d}"
     out.mkdir(parents=True, exist_ok=True)
     render_slip(slip, out / "salary_slip.pdf")
     render_bank(bank, out / "bank_statement.pdf")
     render_id(idp, out / "id_proof.pdf")
+    render_address(addr, out / "address_proof.pdf")
 
     truth = {
         "application": f"app_{app_no:03d}",
         "planted_issue": issue,
         "expected_flags": [] if issue == "NONE" else [issue],
         "profile": p,
-        "documents": {"salary_slip": slip, "bank_statement": bank, "id_proof": idp},
+        "documents": {"salary_slip": slip, "bank_statement": bank, "id_proof": idp, "address_proof": addr},
     }
     (out / "ground_truth.json").write_text(json.dumps(truth, indent=2))
-    print(f"{out}  issue={issue}")
+    return issue
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--app", type=int, default=1)
     ap.add_argument("--issue", choices=ISSUES, default="NONE")
+    ap.add_argument("--count", type=int, default=0, help="batch of N apps")
     ap.add_argument("--demo", action="store_true", help="make 5 apps, one per issue type")
     a = ap.parse_args()
-    if a.demo:
+    if a.count:
+        rng = random.Random(2026)
+        problems = ISSUES[1:]
+        rows = []
+        for i in range(1, a.count + 1):
+            issue = rng.choice(problems) if rng.random() < 0.4 else "NONE"
+            build_application(i, issue)
+            rows.append({"application": f"app_{i:03d}", "planted_issue": issue})
+        with open(ROOT / "labels.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["application", "planted_issue"])
+            w.writeheader()
+            w.writerows(rows)
+        bad = sum(r["planted_issue"] != "NONE" for r in rows)
+        print(f"Made {a.count} applications, {bad} with planted issues. See {ROOT / 'labels.csv'}")
+    elif a.demo:
         for i, issue in enumerate(ISSUES, start=1):
             build_application(i, issue)
     else:
