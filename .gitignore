@@ -6,3 +6,4 @@ data/synthetic/
 .pytest_cache/
 data/synthetic_scanned/
 data/synthetic_scanned/
+creditlens_dev.db

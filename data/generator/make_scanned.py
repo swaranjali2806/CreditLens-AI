@@ -1,4 +1,5 @@
 import argparse
+import zlib
 import random
 from pathlib import Path
 
@@ -64,7 +65,7 @@ def main():
         out = DST / app.name
         out.mkdir(parents=True, exist_ok=True)
         for pdf in sorted(app.glob("*.pdf")):
-            degrade_pdf(pdf, out / pdf.name, seed=hash((app.name, pdf.name)) % 10**6)
+            degrade_pdf(pdf, out / pdf.name, seed=zlib.crc32((app.name + pdf.name).encode()) % 10**6)
             n += 1
         gt = app / "ground_truth.json"
         if gt.exists():
