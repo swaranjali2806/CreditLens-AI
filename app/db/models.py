@@ -1,58 +1,58 @@
-from datetime import date, datetime
-
-from sqlalchemy import (BigInteger, Boolean, Date, DateTime, ForeignKey,
-                        Integer, Numeric, String, func)
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-
-BigPK = BigInteger().with_variant(Integer, "sqlite")
+from sqlalchemy import Date, DateTime, Numeric, String, func
+from sqlalchemy.orm import DeclarativeBase, mapped_column
 
 
 class Base(DeclarativeBase):
     pass
 
 
-class Applicant(Base):
-    __tablename__ = "applicants"
-    applicant_id: Mapped[int] = mapped_column(BigPK, primary_key=True, autoincrement=True)
-    full_name: Mapped[str] = mapped_column(String(150), index=True)
-    dob: Mapped[date | None] = mapped_column(Date, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-    applications: Mapped[list["Application"]] = relationship(back_populates="applicant")
+def money():
+    return mapped_column(Numeric(14, 2), nullable=True)
 
 
-class Application(Base):
-    __tablename__ = "applications"
-    application_id: Mapped[int] = mapped_column(BigPK, primary_key=True, autoincrement=True)
-    external_ref: Mapped[str] = mapped_column(String(60), unique=True)
-    applicant_id: Mapped[int] = mapped_column(ForeignKey("applicants.applicant_id"))
-    loan_type: Mapped[str] = mapped_column(String(50), default="PERSONAL")
-    requested_amt: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
-    status: Mapped[str] = mapped_column(String(20), default="RECEIVED")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-    applicant: Mapped[Applicant] = relationship(back_populates="applications")
-    documents: Mapped[list["Document"]] = relationship(back_populates="application")
+class AppMixin:
+    app_id = mapped_column(String(20), primary_key=True)
+
+    slip_employer = mapped_column(String(150))
+    slip_pay_month = mapped_column(String(20))
+    slip_employee_name = mapped_column(String(150))
+    slip_pan = mapped_column(String(30))
+    slip_account_no = mapped_column(String(30))
+    slip_basic = money()
+    slip_hra = money()
+    slip_special_allowance = money()
+    slip_gross_earnings = money()
+    slip_pf = money()
+    slip_income_tax = money()
+    slip_total_deductions = money()
+    slip_net_salary = money()
+
+    bank_name = mapped_column(String(100))
+    bank_account_holder = mapped_column(String(150))
+    bank_account_no = mapped_column(String(30))
+    bank_ifsc = mapped_column(String(30))
+    bank_period_start = mapped_column(Date)
+    bank_period_end = mapped_column(Date)
+    bank_opening_balance = money()
+    bank_closing_balance = money()
+    bank_salary_credit = money()
+
+    id_name = mapped_column(String(150))
+    id_father_name = mapped_column(String(150))
+    id_dob = mapped_column(Date)
+    id_pan = mapped_column(String(30))
+    id_address = mapped_column(String(500))
+
+    addr_name = mapped_column(String(150))
+    addr_address = mapped_column(String(500))
+    addr_issued_on = mapped_column(Date)
+
+    created_at = mapped_column(DateTime, server_default=func.now())
 
 
-class Document(Base):
-    __tablename__ = "documents"
-    document_id: Mapped[int] = mapped_column(BigPK, primary_key=True, autoincrement=True)
-    application_id: Mapped[int] = mapped_column(ForeignKey("applications.application_id"))
-    doc_type: Mapped[str] = mapped_column(String(20))
-    file_path: Mapped[str] = mapped_column(String(500))
-    file_hash: Mapped[str] = mapped_column(String(64), index=True)
-    is_scanned: Mapped[bool] = mapped_column(Boolean, default=False)
-    ocr_quality: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
-    uploaded_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-    application: Mapped[Application] = relationship(back_populates="documents")
-    fields: Mapped[list["ExtractedField"]] = relationship(back_populates="document")
+class ApplicationData(AppMixin, Base):
+    __tablename__ = "application_data"
 
 
-class ExtractedField(Base):
-    __tablename__ = "extracted_fields"
-    field_id: Mapped[int] = mapped_column(BigPK, primary_key=True, autoincrement=True)
-    document_id: Mapped[int] = mapped_column(ForeignKey("documents.document_id"), index=True)
-    field_name: Mapped[str] = mapped_column(String(80))
-    field_value: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    confidence: Mapped[float | None] = mapped_column(Numeric(4, 3), nullable=True)
-    source: Mapped[str] = mapped_column(String(10))  # TEXT / OCR / LLM
-    document: Mapped[Document] = relationship(back_populates="fields")
+class ApplicationDataScanned(AppMixin, Base):
+    __tablename__ = "application_data_scanned"
