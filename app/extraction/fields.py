@@ -65,24 +65,44 @@ def salary_slip(t):
     }
 
 
+_AMT = r"\d[\d,]*\.\d{2}"
+
+
+def _period(t):
+    flat = re.sub(r"\s+", "", t)
+    m = re.search(r"(\d{1,2}/\d{1,2}/\d{4})to(\d{1,2}/\d{1,2}/\d{4})", flat, re.I)
+    if m:
+        return _date(m.group(1)), _date(m.group(2))
+    return None, None
+
+
+def _salary_credit(t):
+    vals = [float(x.replace(",", "")) for x in re.findall(_AMT, t)]
+    close = _amt(t, "Closing Balance")
+    if len(vals) >= 3 and close is not None and abs(vals[-1] - close) < 0.5:
+        diff = vals[-1] - vals[-2]
+        if diff > 0.5:
+            return int(round(diff))
+    m = re.search(r"SALARY\s+CREDIT", t, re.I)
+    if m:
+        tail = re.split(r"Closing\s+Balance", t[m.end():], maxsplit=1, flags=re.I)[0]
+        nums = re.findall(_AMT, tail[:200])
+        if nums:
+            return _num(nums[0])
+    return None
+
+
 def bank_statement(t):
     lines = [x.strip() for x in t.splitlines() if x.strip()]
-    period = re.search(
-        r"Period\s*:?\s*(\d{1,2}/\d{1,2}/\d{4})\s*to\s*(\d{1,2}/\d{1,2}/\d{4})", t, re.I
-    )
-    credit = None
-    m = re.search(r"SALARY CREDIT", t, re.I)
-    if m:
-        nums = re.findall(r"\d[\d,]*\.\d{2}", t[m.end(): m.end() + 200])
-        if nums:
-            credit = _num(nums[0])
+    period = _period(t)
+    credit = _salary_credit(t)
     return {
         "bank_name": lines[0] if lines else None,
         "account_holder": _line(t, "Account Holder"),
         "account_no": _search(t, r"Account No\s*:?\s*(\d+)"),
-        "ifsc": _search(t, r"IFSC\s*:?\s*([A-Z0-9]{11})"),
-        "period_start": _date(period.group(1)) if period else None,
-        "period_end": _date(period.group(2)) if period else None,
+        "ifsc": _search(t, r"IFSC\s*:?\s*([A-Z0-9]+)"),
+        "period_start": period[0],
+        "period_end": period[1],
         "opening_balance": _amt(t, "Opening Balance"),
         "closing_balance": _amt(t, "Closing Balance"),
         "salary_credit": credit,
@@ -115,8 +135,64 @@ EXTRACTORS = {
 }
 
 
+_LET = {"0": "O", "1": "I", "5": "S", "8": "B", "2": "Z", "6": "G", "4": "A"}
+_DIG = {"O": "0", "Q": "0", "D": "0", "I": "1", "L": "1", "S": "5", "B": "8", "Z": "2", "G": "6"}
+
+
+def _to_letters(s):
+    return "".join(_LET.get(c, c) for c in s)
+
+
+def _to_digits(s):
+    return "".join(_DIG.get(c, c) for c in s)
+
+
+def _fix_pan(v):
+    if not v:
+        return v
+    v = v.strip().upper()
+    if len(v) != 10:
+        return v
+    return _to_letters(v[:5]) + _to_digits(v[5:9]) + _to_letters(v[9])
+
+
+def _fix_ifsc(v):
+    if not v:
+        return v
+    v = v.strip().upper()
+    if len(v) != 11:
+        return None
+    return _to_letters(v[:4]) + "0" + v[5:]
+
+
+def _fix_address(v):
+    if not v:
+        return v
+    v = re.split(r"\W*Synthetic", v, maxsplit=1, flags=re.I)[0]
+    v = re.sub(r"^[^A-Za-z0-9]+", "", v)
+    return " ".join(v.split()).rstrip(" ,;:|_-'`")
+
+
+def _fix_account(v):
+    if v and len(v) == 12 and v.isdigit():
+        return v
+    return None
+
+
+def clean_fields(f):
+    if "pan" in f:
+        f["pan"] = _fix_pan(f["pan"])
+    if "ifsc" in f:
+        f["ifsc"] = _fix_ifsc(f["ifsc"])
+    if "address" in f:
+        f["address"] = _fix_address(f["address"])
+    if "account_no" in f:
+        f["account_no"] = _fix_account(f["account_no"])
+    return f
+
+
 def extract_fields(text, doc_type):
-    return EXTRACTORS[doc_type](text)
+    return clean_fields(EXTRACTORS[doc_type](text))
 
 
 if __name__ == "__main__":
