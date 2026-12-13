@@ -5,6 +5,6 @@ __pycache__/
 data/synthetic/
 .pytest_cache/
 data/synthetic_scanned/
-data/synthetic_scanned/
 creditlens_dev.db
 .cache/
+cursor_*.md
