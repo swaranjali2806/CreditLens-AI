@@ -1,0 +1,11 @@
+[
+  {"rule_code": "MIN_NET_SALARY", "description": "Net monthly salary must meet the minimum", "rule_type": "THRESHOLD", "check": "min_net_salary", "parameters": {"min_net_salary": 20000}, "severity": "BLOCK"},
+  {"rule_code": "SLIP_RECENCY", "description": "Salary slip must be recent", "rule_type": "RECENCY", "check": "slip_recency", "parameters": {"max_age_months": 3}, "severity": "WARN"},
+  {"rule_code": "PAN_FORMAT", "description": "PAN must match AAAAA9999A", "rule_type": "FORMAT", "check": "pan_format", "parameters": {"regex": "^[A-Z]{5}[0-9]{4}[A-Z]$"}, "severity": "BLOCK"},
+  {"rule_code": "IFSC_FORMAT", "description": "IFSC must be 4 letters, 0, then 6 letters or digits", "rule_type": "FORMAT", "check": "ifsc_format", "parameters": {"regex": "^[A-Z]{4}0[A-Z0-9]{6}$"}, "severity": "WARN"},
+  {"rule_code": "NAME_CONSISTENCY", "description": "Name must match across all documents", "rule_type": "CONSISTENCY", "check": "name_consistency", "parameters": {}, "severity": "BLOCK"},
+  {"rule_code": "ADDRESS_CONSISTENCY", "description": "Address on ID and address proof must agree", "rule_type": "CONSISTENCY", "check": "address_consistency", "parameters": {}, "severity": "WARN"},
+  {"rule_code": "SALARY_CREDIT_MATCH", "description": "Salary credit in the bank statement must match the slip", "rule_type": "CONSISTENCY", "check": "salary_credit_match", "parameters": {}, "severity": "WARN"},
+  {"rule_code": "SLIP_ARITHMETIC", "description": "Earnings minus deductions must equal net salary", "rule_type": "CONSISTENCY", "check": "slip_arithmetic", "parameters": {}, "severity": "BLOCK"},
+  {"rule_code": "APPLICANT_AGE", "description": "Applicant age must be within the allowed range", "rule_type": "THRESHOLD", "check": "applicant_age", "parameters": {"min_age": 21, "max_age": 60}, "severity": "WARN"}
+]
