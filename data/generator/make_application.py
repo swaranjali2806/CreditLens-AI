@@ -345,9 +345,12 @@ def main():
     if a.count:
         rng = random.Random(2026)
         problems = ISSUES[1:]
+        schedule = [x for x in problems for _ in range(8)]
+        schedule += ["NONE"] * (a.count - len(schedule))
+        random.Random(2026).shuffle(schedule)
         rows = []
         for i in range(1, a.count + 1):
-            issue = rng.choice(problems) if rng.random() < 0.4 else "NONE"
+            issue = schedule[i - 1]
             build_application(i, issue)
             rows.append({"application": f"app_{i:03d}", "planted_issue": issue})
         with open(ROOT / "labels.csv", "w", newline="") as f:
